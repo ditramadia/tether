@@ -6,12 +6,12 @@ require_target() {
 
     if [[ ! -d "$TETHER_TARGET" ]]; then
         echo "Error: Target mount not found at '$TETHER_TARGET'" >&2
-        exit 1
+        exit 2
     fi
 
     if [[ ! -f "$TETHER_TARGET/.backup-target" ]]; then
         echo "Error: No mark found at '$TETHER_TARGET'" >&2
-        exit 1
+        exit 2
     fi
 }
 
@@ -21,7 +21,7 @@ load_map() {
 
     if [[ ! -f "$TETHER_MAP_CONFIG" ]]; then
         echo "Error: Map file not found at '$TETHER_MAP_CONFIG'" >&2
-        exit 1
+        exit 2
     fi
 
     while IFS= read -r line || [[ -n "$line" ]]; do
@@ -62,6 +62,7 @@ transfer() {
         ;;
     esac
 
+    status=0
     for pair in "${TETHER_MAP[@]}"; do
         src="${pair##*|}"
         name="${pair%%|*}"
@@ -72,11 +73,22 @@ transfer() {
 
         if [[ ! -d "$src_dir" || -z "$(ls -A "$src_dir")" ]]; then
             echo "Error: source is missing or empty: $src_dir" >&2
-            exit 1
+            exit 2
         fi
 
         echo "$verb $src_dir -> $target_dir"
 
-        rsync "${opts[@]}" "$src_dir/" "$target_dir/"
+        local out rc=0
+        out="$(rsync "${opts[@]}" "$src_dir/" "$target_dir/")" || rc=$?
+
+        if ((rc != 0)); then
+            status=2
+        elif [[ "$mode" == diff && -n "$out" && "$status" -eq 0 ]]; then
+            status=1
+        fi
+
+        echo "$out"
     done
+
+    return "$status"
 }

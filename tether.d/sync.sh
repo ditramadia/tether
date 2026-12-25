@@ -5,7 +5,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 usage() {
     echo "usage: tether sync" >&2
-    exit 1
+    exit 2
 }
 
 [[ $# -eq 0 ]] || usage

@@ -33,6 +33,6 @@ sync) exec "$SCRIPT_DIR/tether.d/sync.sh" "$@" ;;
 -h | --help | help) usage 0 ;;
 *)
     echo "Unknown command: $cmd" >&2
-    usage
+    usage 2
     ;;
 esac
