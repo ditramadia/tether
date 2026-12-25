@@ -1,8 +1,8 @@
 # .secrets|.secrets
-# app-data|App Data
-# archive|Archive
-documents|Documents
-# media|Pictures
-# projects|Projects
-# tmp|Temp
-# vms|VMs
+# App Data|app-data
+# Archive|archive
+Documents|documents
+# Pictures|media
+# Projects|projects
+# Temp|tmp
+# VMs|vms

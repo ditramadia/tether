@@ -15,6 +15,11 @@ require_target() {
     fi
 }
 
+map_error() {
+    echo "Error: line $1: $2" >&2
+    exit 2
+}
+
 load_map() {
     TETHER_MAP_CONFIG="${TETHER_MAP_CONFIG:-$HOME/.config/tether/map.conf}"
     TETHER_MAP=()
@@ -24,24 +29,61 @@ load_map() {
         exit 2
     fi
 
+    local -A seen_source=() seen_target=()
+    local n=0 line trimmed source target
     while IFS= read -r line || [[ -n "$line" ]]; do
+        n=$((n + 1))
+
         # Strip trailing CR if the file was edited on Windows
         line="${line%$'\r'}"
 
         # Trim leading whitespace for comment/blank checks
         trimmed="${line#"${line%%[![:space:]]*}"}"
 
-        # Skip empty lines and // or # comments
-        [[ -z "$trimmed" || "$trimmed" == //* || "$trimmed" == \#* ]] && continue
+        # Skip empty lines and # comments
+        [[ -z "$trimmed" || "$trimmed" == \#* ]] && continue
 
-        # Require a bar delimiter
-        if [[ "$trimmed" != *\|* ]]; then
-            continue
-        fi
+        [[ "$trimmed" != *\|* ]] && map_error "$n" "no | delimiter"
+        [[ "$trimmed" == *"|"*"|"* ]] && map_error "$n" "multiple | delimiters"
 
-        TETHER_MAP+=("$trimmed")
+        source="${trimmed%%|*}"
+        target="${trimmed##*|}"
+
+        read -r source <<<"$source"
+        read -r target <<<"$target"
+
+        [[ -z "$source" ]] && map_error "$n" "empty source"
+        [[ -z "$target" ]] && map_error "$n" "empty target"
+
+        [[ "$source" == "~"* || "$source" == "/"* ]] && map_error "$n" "source is an absolute path"
+
+        # Normalize slashes so that A, A/ and A//B, A/B count as duplicates
+        while [[ "$source" == *//* ]]; do source="${source//\/\///}"; done
+        source="${source%/}"
+
+        [[ "/$source/" == */../* ]] && map_error "$n" "source has a .. component"
+        [[ "$source" == "." ]] && map_error "$n" "source is the whole home folder"
+        [[ "/$source/" == */./* ]] && map_error "$n" "source has a . component"
+
+        [[ "$target" == */* ]] && map_error "$n" "target contains /"
+        [[ "$target" == "." || "$target" == ".." ]] && map_error "$n" "target is . or .."
+        [[ "$target" == ".tether" || "$target" == ".trash" || "$target" == ".backup-target" ]] && map_error "$n" "target is reserved"
+
+        [[ -n "${seen_source[$source]:-}" ]] && map_error "$n" "duplicate source"
+        [[ -n "${seen_target[$target]:-}" ]] && map_error "$n" "duplicate target"
+
+        seen_source["$source"]=1
+        seen_target["$target"]=1
+        TETHER_MAP+=("$source|$target")
 
     done <"$TETHER_MAP_CONFIG"
+
+    if ((${#TETHER_MAP[@]} == 0)); then
+        echo "$TETHER_MAP_CONFIG: map config is empty" >&2
+        exit 2
+    fi
+
+    return 0
 }
 
 transfer() {
@@ -64,11 +106,11 @@ transfer() {
 
     status=0
     for pair in "${TETHER_MAP[@]}"; do
-        src="${pair##*|}"
-        name="${pair%%|*}"
+        src="${pair%%|*}"
+        target="${pair##*|}"
         src_dir="$HOME/$src"
-        target_dir="$TETHER_TARGET/$name"
-        trash_dir="$TETHER_TARGET/.trash/$stamp/$name"
+        target_dir="$TETHER_TARGET/$target"
+        trash_dir="$TETHER_TARGET/.trash/$stamp/$target"
         opts+=(--backup-dir="$trash_dir")
 
         if [[ ! -d "$src_dir" || -z "$(ls -A "$src_dir")" ]]; then
