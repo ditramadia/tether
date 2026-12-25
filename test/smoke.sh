@@ -3,10 +3,10 @@ set -uo pipefail
 cd "$(dirname "$0")"
 
 T="$(mktemp -d)"
-export HOME="$T/home" TARGET="$T/ssd" TETHER_TARGET="$T/ssd" TETHER_MAP="$T/map.conf"
+export HOME="$T/home" TETHER_TARGET="$T/ssd" TETHER_MAP_CONFIG="$T/map.conf"
 mkdir -p "$HOME/Documents" "$T/ssd"
 touch "$T/ssd/.backup-target"
-printf 'documents\t~/Documents\n' >"$TETHER_MAP"
+printf 'documents\t~/Documents\n' >"$TETHER_MAP_CONFIG"
 echo one >"$HOME/Documents/a.txt"
 echo two >"$HOME/Documents/b.txt"
 

@@ -1,3 +1,3 @@
-# Tether
+# tether
 
-Tether keeps your Linux files tied to an external backup.
+tether keeps your Linux files tied to an external backup.
