@@ -19,19 +19,43 @@ check() {
     fi
 }
 
-check 2 "line 1:" $'a\n'                               # No |
-check 2 "line 1:" $'a|\n'                              # No source
-check 2 "line 1:" $'|A\n'                              # No target
-check 2 "line 1:" $'a|A|\n'                            # Two |s
-check 2 "line 1:" $'a|.\n'                             # Is .
-check 2 "line 1:" $'a|..\n'                            # Is ..
-check 2 "line 1:" $'a|/A\n'                            # Contains /
-check 2 "line 1:" $'a|.tether\n'                       # Is .tether
-check 2 "line 1:" $'a|../A\n'                          # Relative path
-check 2 "line 1:" $'a|~/A\n'                           # Absolute path
-check 2 "line 3:" $'a|A\nb|B\na|C\n'                   # Duplicate name
-check 2 "line 0:" $''                                  # Empty map
-check 0 "documents|Documents" $'documents|Documents\n' # Correct
-check 0 "app-data|App Data" $' app-data | App Data \n' # Correct, spaces are trimmed
+# Format
+check 2 "line 1: no | delimiter" $'A\n'
+check 2 "line 1: multiple | delimiters" $'a|A|\n'
+check 2 "line 1: empty source" $'|a\n'
+check 2 "line 1: empty target" $'A|\n'
+check 2 "line 1: empty source" $' |a\n'
+check 2 "line 1: empty target" $'A| \n'
 
+# Source
+check 2 "line 1: source is an absolute path" $'~A|a\n'
+check 2 "line 1: source is an absolute path" $'/A|a\n'
+check 2 "line 1: source has a .. component" $'..|a\n'
+check 2 "line 1: source has a .. component" $'../A|a\n'
+check 2 "line 1: source has a .. component" $'A/../B|a\n'
+check 2 "line 1: source has a .. component" $'A/..|a\n'
+check 2 "line 1: source is ." $'.|a\n'
+
+# Target
+check 2 "line 1: target contains /" $'A|a/b\n'
+check 2 "line 1: target contains /" $'A|/a\n'
+check 2 "line 1: target contains /" $'A|../a\n'
+check 2 "line 1: target is . or .." $'A|.\n'
+check 2 "line 1: target is . or .." $'A|..\n'
+check 2 "line 1: .tether is reserved" $'A|.tether\n'
+
+# Whole map
+check 2 "line 0: map config is empty" $''
+check 2 "line 3: duplicate source" $'A|a\nB|b\nA|c\n'
+check 2 "line 3: duplicate target" $'A|a\nB|b\nC|a\n'
+
+# Accepted
+check 0 "Documents|documents" $'Documents|documents\n'
+check 0 "App Data|app-data" $' App Data | app-data \n'
+check 0 "Work/notes|notes" $'Work/notes|notes\n'
+check 0 "A..old|a" $'A..old|a\n'
+check 0 ".secrets|.secrets" $'.secrets|.secrets\n'
+check 0 $'A|a\nB|b' $'A|a\nB|b'
+
+echo "FAIL=$failures"
 ((failures == 0))
