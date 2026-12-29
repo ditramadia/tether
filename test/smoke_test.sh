@@ -1,0 +1,134 @@
+#!/usr/bin/env bash
+set -uo pipefail
+cd "$(dirname "$0")"
+
+# Error codes
+# 0: Synced or no differences
+# 1: diff found differences
+# 2: Refused, or an error
+
+T="$(mktemp -d)" || exit 1
+trap 'rm -rf "$T"' EXIT
+export HOME="$T/home" TETHER_TARGET="$T/ssd" TETHER_MAP_CONFIG="$T/map.conf"
+mkdir -p "$HOME/Documents" "$T/ssd"
+touch "$T/ssd/.backup-target"
+printf 'Documents|documents\n' >"$TETHER_MAP_CONFIG"
+echo one >"$HOME/Documents/a.txt"
+echo two >"$HOME/Documents/b.txt"
+
+failures=0
+run() {
+    local want=$1
+    shift
+
+    echo "\$ tether $*"
+    ../tether.sh "$@" 2>&1 | sed "s|$T||g; /^\.d/d" | tee "$T/out"
+
+    got=${PIPESTATUS[0]}
+
+    if ((got != want)); then
+        echo "FAIL: expect exit=$want, got exit=$got" >&2
+        ((failures++))
+    fi
+}
+
+fail() {
+    echo "FAIL: $*" >&2
+    ((failures++))
+}
+
+# has_file <path> <expected content>
+has_file() {
+    if [[ ! -f "$1" ]]; then
+        fail "missing file: ${1#"$T"}"
+    elif [[ "$(<"$1")" != "$2" ]]; then
+        fail "wrong content in ${1#"$T"}: expect '$2', got '$(<"$1")'"
+    fi
+}
+
+# no_path <path>
+no_path() {
+    [[ ! -e "$1" ]] || fail "should not exist: ${1#"$T"}"
+}
+
+said() {
+    grep -qF -- "$1" "$T/out" || fail "expected output: $1"
+}
+
+SSD="$TETHER_TARGET"
+
+run 1 diff               # src has a.txt and b.txt while target doesn't
+no_path "$SSD/documents" # diff never writes
+run 0 sync               # a.txt and b.txt gets copied to target
+has_file "$SSD/documents/a.txt" one
+has_file "$SSD/documents/b.txt" two
+mv "$HOME/Documents/b.txt" "$T/" # delete b.txt from src
+run 1 diff                       # src has only a.txt while target has both
+has_file "$SSD/documents/b.txt" two
+run 0 sync # b.txt gets deleted from target
+has_file "$SSD/documents/a.txt" one
+no_path "$SSD/documents/b.txt"
+trashed=("$SSD"/.trash/*/documents/b.txt)
+has_file "${trashed[0]}" two     # and is kept in the trash
+run 0 diff                       # src and target has only a.txt
+mv "$HOME/Documents/a.txt" "$T/" # delete a.txt from src
+run 2 sync                       # src is empty
+has_file "$SSD/documents/a.txt" one
+
+# --- Validate everything before copying ---
+
+# One good folder and three bad ones: copy nothing, report every problem
+echo new >"$HOME/Documents/new.txt"
+mkdir "$HOME/Empty"
+echo x >"$HOME/File"
+printf '%s\n' 'Documents|documents' 'Missing|missing' 'File|file' 'Empty|empty' >"$TETHER_MAP_CONFIG"
+run 2 sync
+said "source not found: /home/Missing"
+said "source is not a folder: /home/File"
+said "source is empty: /home/Empty"
+no_path "$SSD/documents/new.txt"
+
+# Two good folders: each one gets its own trash folder
+mkdir "$HOME/Pictures"
+echo pic >"$HOME/Pictures/p.txt"
+echo old >"$HOME/Pictures/old.txt"
+printf '%s\n' 'Documents|documents' 'Pictures|media' >"$TETHER_MAP_CONFIG"
+run 0 sync
+has_file "$SSD/documents/new.txt" new
+has_file "$SSD/media/p.txt" pic
+rm "$HOME/Pictures/old.txt"
+run 0 sync
+trashed=("$SSD"/.trash/*/media/old.txt)
+has_file "${trashed[0]}" old
+
+# A target inside a source folder is refused, also through a symlink
+inside="$HOME/Documents/ssd"
+mkdir "$inside"
+touch "$inside/.backup-target"
+TETHER_TARGET="$inside" run 2 sync
+said "is inside source"
+no_path "$inside/documents"
+ln -s "$inside" "$T/link"
+TETHER_TARGET="$T/link" run 2 sync
+said "is inside source"
+no_path "$inside/documents"
+rm -r "$inside"
+
+# A target that only starts with the same name is fine
+mkdir "$HOME/Documents-ssd"
+touch "$HOME/Documents-ssd/.backup-target"
+TETHER_TARGET="$HOME/Documents-ssd" run 0 sync
+has_file "$HOME/Documents-ssd/documents/new.txt" new
+
+# A fake rsync, first in PATH, lets us choose the exit code
+mkdir "$T/bin"
+printf '#!/bin/sh\nexit 24\n' >"$T/bin/rsync"
+chmod +x "$T/bin/rsync"
+PATH="$T/bin:$PATH" run 0 sync
+said "Warning: some files vanished"
+printf '#!/bin/sh\nexit 23\n' >"$T/bin/rsync"
+PATH="$T/bin:$PATH" run 2 sync
+said "Error: rsync failed with code 23"
+
+echo "FAIL=$failures"
+exit $((failures > 0 ? 1 : 0))
