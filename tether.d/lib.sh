@@ -20,6 +20,34 @@ require_target() {
     fi
 }
 
+# valid_name <name>: succeed if the name is safe to store in targets.conf
+valid_name() {
+    [[ "$1" =~ ^[A-Za-z0-9][A-Za-z0-9_-]*$ ]]
+}
+
+# Read targets.conf into TETHER_TARGETS, a lookup table from name to path
+load_targets() {
+    TETHER_TARGETS_CONFIG="${TETHER_TARGETS_CONFIG:-$HOME/.config/tether/targets.conf}"
+    declare -gA TETHER_TARGETS=()
+
+    # No file yet means no targets yet
+    [[ -f "$TETHER_TARGETS_CONFIG" ]] || return 0
+
+    local n=0 line name path
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        n=$((n + 1))
+        [[ -z "$line" || "$line" == \#* ]] && continue
+
+        name="${line%%|*}"
+        path="${line#*|}"
+        if ! valid_name "$name" || [[ "$path" != /* || "$path" == *"|"* ]]; then
+            die "$TETHER_TARGETS_CONFIG: line $n: expected name|/absolute/path"
+        fi
+
+        TETHER_TARGETS["$name"]="$path"
+    done <"$TETHER_TARGETS_CONFIG"
+}
+
 map_error() {
     echo "Error: line $1: $2" >&2
     exit 2
