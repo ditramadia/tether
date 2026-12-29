@@ -120,15 +120,14 @@ check_sources() {
 
 transfer() {
     local mode="${1:-diff}"
+    local stamp verb="Comparing" status=0
+    local pair src_dir target_dir trash_dir out rc
+    local -a opts=(-a -i --delete --backup)
 
     stamp="$(date +%Y%m%d-%H%M%S)"
-    verb="Comparing"
-
-    local -a opts=(-a -i --delete --backup)
 
     case "$mode" in
     diff)
-        verb="Comparing"
         opts+=(-n)
         ;;
     sync)
@@ -138,27 +137,27 @@ transfer() {
 
     check_sources
 
-    status=0
     for pair in "${TETHER_MAP[@]}"; do
-        src="${pair%%|*}"
-        target="${pair##*|}"
-        src_dir="$HOME/$src"
-        target_dir="$TETHER_TARGET/$target"
-        trash_dir="$TETHER_TARGET/.trash/$stamp/$target"
-        opts+=(--backup-dir="$trash_dir")
+        src_dir="$HOME/${pair%%|*}"
+        target_dir="$TETHER_TARGET/${pair##*|}"
+        trash_dir="$TETHER_TARGET/.trash/$stamp/${pair##*|}"
 
         echo "$verb $src_dir -> $target_dir"
 
-        local out rc=0
-        out="$(rsync "${opts[@]}" "$src_dir/" "$target_dir/")" || rc=$?
+        rc=0
+        out="$(rsync "${opts[@]}" --backup-dir="$trash_dir" "$src_dir/" "$target_dir/")" || rc=$?
+        echo "$out"
 
-        if ((rc != 0)); then
+        if ((rc == 24)); then
+            echo "Warning: some files vanished while copying $src_dir" >&2
+        elif ((rc != 0)); then
+            echo "Error: rsync failed with code $rc for $src_dir" >&2
             status=2
-        elif [[ "$mode" == diff && -n "$out" && "$status" -eq 0 ]]; then
-            status=1
         fi
 
-        echo "$out"
+        if [[ "$mode" == diff && -n "$out" && "$status" -eq 0 ]]; then
+            status=1
+        fi
     done
 
     return "$status"
