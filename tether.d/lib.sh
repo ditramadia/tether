@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# die <message>: print an error and exit with code 2
+die() {
+    echo "Error: $*" >&2
+    exit 2
+}
+
 require_target() {
     TETHER_TARGET="${TETHER_TARGET:-/media/franktendang/ditra-ssd}"
 
@@ -9,9 +15,8 @@ require_target() {
         exit 2
     fi
 
-    if [[ ! -f "$TETHER_TARGET/.backup-target" ]]; then
-        echo "Error: No mark found at '$TETHER_TARGET'" >&2
-        exit 2
+    if [[ ! -f "$TETHER_TARGET/.tether/name" ]]; then
+        die "'$TETHER_TARGET' is not marked, run: tether mark '$TETHER_TARGET'"
     fi
 }
 
@@ -143,7 +148,7 @@ transfer() {
     for pair in "${TETHER_MAP[@]}"; do
         src_dir="$HOME/${pair%%|*}"
         target_dir="$TETHER_TARGET/${pair##*|}"
-        trash_dir="$TETHER_TARGET/.trash/$stamp/${pair##*|}"
+        trash_dir="$TETHER_TARGET/.tether/trash/$stamp/${pair##*|}"
 
         echo "$verb $src_dir -> $target_dir"
 
