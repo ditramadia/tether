@@ -86,17 +86,51 @@ load_map() {
     return 0
 }
 
+# Check every source before the first copy, so that a problem in the last
+# folder can't leave the backup half done.
+check_sources() {
+    local -a problems=()
+    local pair src_dir src_real target_real
+    target_real="$(realpath -- "$TETHER_TARGET")"
+
+    for pair in "${TETHER_MAP[@]}"; do
+        src_dir="$HOME/${pair%%|*}"
+
+        if [[ ! -e "$src_dir" ]]; then
+            problems+=("source not found: $src_dir")
+        elif [[ ! -d "$src_dir" ]]; then
+            problems+=("source is not a folder: $src_dir")
+        elif [[ ! -r "$src_dir" || ! -x "$src_dir" ]]; then
+            problems+=("source is not readable: $src_dir")
+        elif [[ -z "$(ls -A -- "$src_dir")" ]]; then
+            problems+=("source is empty: $src_dir")
+        else
+            src_real="$(realpath -- "$src_dir")"
+            if [[ "$target_real/" == "$src_real/"* ]]; then
+                problems+=("target '$TETHER_TARGET' is inside source: $src_dir")
+
+            elif [[ "$src_real/" == "$target_real/"* ]]; then
+                problems+=("source $src_dir is inside target: '$TETHER_TARGET'")
+            fi
+        fi
+    done
+
+    if ((${#problems[@]} > 0)); then
+        printf 'Error: %s\n' "${problems[@]}" >&2
+        exit 2
+    fi
+}
+
 transfer() {
     local mode="${1:-diff}"
+    local stamp verb="Comparing" status=0
+    local pair src_dir target_dir trash_dir out rc
+    local -a opts=(-a -i --delete --backup)
 
     stamp="$(date +%Y%m%d-%H%M%S)"
-    verb="Comparing"
-
-    local -a opts=(-a -i --delete --backup)
 
     case "$mode" in
     diff)
-        verb="Comparing"
         opts+=(-n)
         ;;
     sync)
@@ -104,32 +138,29 @@ transfer() {
         ;;
     esac
 
-    status=0
-    for pair in "${TETHER_MAP[@]}"; do
-        src="${pair%%|*}"
-        target="${pair##*|}"
-        src_dir="$HOME/$src"
-        target_dir="$TETHER_TARGET/$target"
-        trash_dir="$TETHER_TARGET/.trash/$stamp/$target"
-        opts+=(--backup-dir="$trash_dir")
+    check_sources
 
-        if [[ ! -d "$src_dir" || -z "$(ls -A "$src_dir")" ]]; then
-            echo "Error: source is missing or empty: $src_dir" >&2
-            exit 2
-        fi
+    for pair in "${TETHER_MAP[@]}"; do
+        src_dir="$HOME/${pair%%|*}"
+        target_dir="$TETHER_TARGET/${pair##*|}"
+        trash_dir="$TETHER_TARGET/.trash/$stamp/${pair##*|}"
 
         echo "$verb $src_dir -> $target_dir"
 
-        local out rc=0
-        out="$(rsync "${opts[@]}" "$src_dir/" "$target_dir/")" || rc=$?
+        rc=0
+        out="$(rsync "${opts[@]}" --backup-dir="$trash_dir" "$src_dir/" "$target_dir/")" || rc=$?
+        echo "$out"
 
-        if ((rc != 0)); then
+        if ((rc == 24)); then
+            echo "Warning: some files vanished while copying $src_dir" >&2
+        elif ((rc != 0)); then
+            echo "Error: rsync failed with code $rc for $src_dir" >&2
             status=2
-        elif [[ "$mode" == diff && -n "$out" && "$status" -eq 0 ]]; then
-            status=1
         fi
 
-        echo "$out"
+        if [[ "$mode" == diff && -n "$out" && "$status" -eq 0 ]]; then
+            status=1
+        fi
     done
 
     return "$status"
