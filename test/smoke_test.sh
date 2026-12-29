@@ -156,6 +156,11 @@ mkdir "$drive"
 TETHER_TARGET="$drive" run 2 sync
 said "is not marked"
 no_path "$drive/documents"
+mkdir "$drive/.tether"
+touch "$drive/.tether/name"
+TETHER_TARGET="$drive" run 2 sync # an empty mark doesn't count
+said "is not marked"
+no_path "$drive/documents"
 run 0 mark "$drive"
 has_file "$drive/.tether/name" drive
 has_file "$TETHER_TARGETS_CONFIG" "drive|$drive"

@@ -15,7 +15,7 @@ require_target() {
         exit 2
     fi
 
-    if [[ ! -f "$TETHER_TARGET/.tether/name" ]]; then
+    if [[ ! -s "$TETHER_TARGET/.tether/name" ]]; then
         die "'$TETHER_TARGET' is not marked, run: tether mark '$TETHER_TARGET'"
     fi
 }
