@@ -51,6 +51,7 @@ no_path() {
     [[ ! -e "$1" ]] || fail "should not exist: ${1#"$T"}"
 }
 
+# said <text>: the last run printed this text.
 said() {
     grep -qF -- "$1" "$T/out" || fail "expected output: $1"
 }
@@ -119,6 +120,16 @@ mkdir "$HOME/Documents-ssd"
 touch "$HOME/Documents-ssd/.backup-target"
 TETHER_TARGET="$HOME/Documents-ssd" run 0 sync
 has_file "$HOME/Documents-ssd/documents/new.txt" new
+
+# A source inside the target is refused: this sync would replace the real ~/B
+mkdir "$HOME/A" "$HOME/B"
+echo a >"$HOME/A/a.txt"
+echo b >"$HOME/B/b.txt"
+touch "$HOME/.backup-target"
+printf 'A|B\n' >"$TETHER_MAP_CONFIG"
+TETHER_TARGET="$HOME" run 2 sync
+said "is inside target"
+has_file "$HOME/B/b.txt" b
 
 # A fake rsync, first in PATH, lets us choose the exit code
 mkdir "$T/bin"

@@ -108,6 +108,9 @@ check_sources() {
             src_real="$(realpath -- "$src_dir")"
             if [[ "$target_real/" == "$src_real/"* ]]; then
                 problems+=("target '$TETHER_TARGET' is inside source: $src_dir")
+
+            elif [[ "$src_real/" == "$target_real/"* ]]; then
+                problems+=("source $src_dir is inside target: '$TETHER_TARGET'")
             fi
         fi
     done
