@@ -147,5 +147,70 @@ printf '#!/bin/sh\nexit 23\n' >"$T/bin/rsync"
 PATH="$T/bin:$PATH" run 2 sync
 said "Error: rsync failed with code 23"
 
+# --- tether mark ---
+
+# An unmarked folder is refused; after tether mark, sync works
+printf 'Documents|documents\n' >"$TETHER_MAP_CONFIG"
+drive="$T/drive"
+mkdir "$drive"
+TETHER_TARGET="$drive" run 2 sync
+said "is not marked"
+no_path "$drive/documents"
+run 0 mark "$drive"
+has_file "$drive/.tether/name" drive
+has_file "$TETHER_TARGETS_CONFIG" "drive|$drive"
+TETHER_TARGET="$drive" run 0 sync
+has_file "$drive/documents/new.txt" new
+
+# Marking the same folder again changes nothing
+run 0 mark "$drive"
+said "Already registered: drive"
+has_file "$TETHER_TARGETS_CONFIG" "drive|$drive"
+
+# Conflicts are refused, and nothing is written
+mkdir "$T/second"
+run 2 mark "$drive" other
+said "is already marked as 'drive'"
+run 2 mark "$T/second" drive
+said "name 'drive' is already registered"
+no_path "$T/second/.tether"
+rm "$drive/.tether/name"
+run 2 mark "$drive" other
+said "is already registered as 'drive'"
+no_path "$drive/.tether/name"
+
+# A missing mark is repaired
+run 0 mark "$drive"
+has_file "$drive/.tether/name" drive
+
+# A drive marked on another computer keeps its name
+rm "$TETHER_TARGETS_CONFIG"
+mv "$drive" "$T/moved"
+run 0 mark "$T/moved"
+has_file "$TETHER_TARGETS_CONFIG" "drive|$T/moved"
+
+# Bad input is refused
+mkdir "$T/a|b"
+run 2 mark
+run 2 mark "$T/nope"
+said "no such path"
+run 2 mark "$HOME/File"
+said "not a folder"
+run 2 mark "$T/a|b" ok
+said "path contains |"
+run 2 mark "$T/second" "my drive"
+said "invalid name"
+run 2 mark "$T/second" "a|b"
+said "invalid name"
+no_path "$T/second/.tether"
+
+# A hand-edited targets.conf: no final newline is fine, a broken line is not
+printf 'drive|%s' "$T/moved" >"$TETHER_TARGETS_CONFIG"
+run 0 mark "$T/second"
+has_file "$TETHER_TARGETS_CONFIG" "drive|$T/moved"$'\n'"second|$T/second"
+echo broken >"$TETHER_TARGETS_CONFIG"
+run 2 mark "$T/second"
+said "line 1: expected name|/absolute/path"
+
 echo "FAIL=$failures"
 exit $((failures > 0 ? 1 : 0))
