@@ -86,6 +86,38 @@ load_map() {
     return 0
 }
 
+# Check every source before the first copy, so that a problem in the last
+# folder can't leave the backup half done.
+check_sources() {
+    local -a problems=()
+    local pair src_dir src_real target_real
+    target_real="$(realpath -- "$TETHER_TARGET")"
+
+    for pair in "${TETHER_MAP[@]}"; do
+        src_dir="$HOME/${pair%%|*}"
+
+        if [[ ! -e "$src_dir" ]]; then
+            problems+=("source not found: $src_dir")
+        elif [[ ! -d "$src_dir" ]]; then
+            problems+=("source is not a folder: $src_dir")
+        elif [[ ! -r "$src_dir" || ! -x "$src_dir" ]]; then
+            problems+=("source is not readable: $src_dir")
+        elif [[ -z "$(ls -A -- "$src_dir")" ]]; then
+            problems+=("source is empty: $src_dir")
+        else
+            src_real="$(realpath -- "$src_dir")"
+            if [[ "$target_real/" == "$src_real/"* ]]; then
+                problems+=("target '$TETHER_TARGET' is inside source: $src_dir")
+            fi
+        fi
+    done
+
+    if ((${#problems[@]} > 0)); then
+        printf 'Error: %s\n' "${problems[@]}" >&2
+        exit 2
+    fi
+}
+
 transfer() {
     local mode="${1:-diff}"
 
@@ -104,6 +136,8 @@ transfer() {
         ;;
     esac
 
+    check_sources
+
     status=0
     for pair in "${TETHER_MAP[@]}"; do
         src="${pair%%|*}"
@@ -112,11 +146,6 @@ transfer() {
         target_dir="$TETHER_TARGET/$target"
         trash_dir="$TETHER_TARGET/.trash/$stamp/$target"
         opts+=(--backup-dir="$trash_dir")
-
-        if [[ ! -d "$src_dir" || -z "$(ls -A "$src_dir")" ]]; then
-            echo "Error: source is missing or empty: $src_dir" >&2
-            exit 2
-        fi
 
         echo "$verb $src_dir -> $target_dir"
 
