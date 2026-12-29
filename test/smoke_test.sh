@@ -7,11 +7,17 @@ cd "$(dirname "$0")"
 # 1: diff found differences
 # 2: Refused, or an error
 
+# add_mark <folder>: mark a folder by hand, without using tether mark
+add_mark() {
+    mkdir -p "$1/.tether"
+    echo test >"$1/.tether/name"
+}
+
 T="$(mktemp -d)" || exit 1
 trap 'rm -rf "$T"' EXIT
-export HOME="$T/home" TETHER_TARGET="$T/ssd" TETHER_MAP_CONFIG="$T/map.conf"
+export HOME="$T/home" TETHER_TARGET="$T/ssd" TETHER_MAP_CONFIG="$T/map.conf" TETHER_TARGETS_CONFIG="$T/targets.conf"
 mkdir -p "$HOME/Documents" "$T/ssd"
-touch "$T/ssd/.backup-target"
+add_mark "$T/ssd"
 printf 'Documents|documents\n' >"$TETHER_MAP_CONFIG"
 echo one >"$HOME/Documents/a.txt"
 echo two >"$HOME/Documents/b.txt"
@@ -69,7 +75,7 @@ has_file "$SSD/documents/b.txt" two
 run 0 sync # b.txt gets deleted from target
 has_file "$SSD/documents/a.txt" one
 no_path "$SSD/documents/b.txt"
-trashed=("$SSD"/.trash/*/documents/b.txt)
+trashed=("$SSD"/.tether/trash/*/documents/b.txt)
 has_file "${trashed[0]}" two     # and is kept in the trash
 run 0 diff                       # src and target has only a.txt
 mv "$HOME/Documents/a.txt" "$T/" # delete a.txt from src
@@ -99,13 +105,13 @@ has_file "$SSD/documents/new.txt" new
 has_file "$SSD/media/p.txt" pic
 rm "$HOME/Pictures/old.txt"
 run 0 sync
-trashed=("$SSD"/.trash/*/media/old.txt)
+trashed=("$SSD"/.tether/trash/*/media/old.txt)
 has_file "${trashed[0]}" old
 
 # A target inside a source folder is refused, also through a symlink
 inside="$HOME/Documents/ssd"
 mkdir "$inside"
-touch "$inside/.backup-target"
+add_mark "$inside"
 TETHER_TARGET="$inside" run 2 sync
 said "is inside source"
 no_path "$inside/documents"
@@ -117,7 +123,7 @@ rm -r "$inside"
 
 # A target that only starts with the same name is fine
 mkdir "$HOME/Documents-ssd"
-touch "$HOME/Documents-ssd/.backup-target"
+add_mark "$HOME/Documents-ssd"
 TETHER_TARGET="$HOME/Documents-ssd" run 0 sync
 has_file "$HOME/Documents-ssd/documents/new.txt" new
 
@@ -125,7 +131,7 @@ has_file "$HOME/Documents-ssd/documents/new.txt" new
 mkdir "$HOME/A" "$HOME/B"
 echo a >"$HOME/A/a.txt"
 echo b >"$HOME/B/b.txt"
-touch "$HOME/.backup-target"
+add_mark "$HOME"
 printf 'A|B\n' >"$TETHER_MAP_CONFIG"
 TETHER_TARGET="$HOME" run 2 sync
 said "is inside target"
