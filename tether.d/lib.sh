@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# die <message>: print an error and exit with code 2
+die() {
+    echo "Error: $*" >&2
+    exit 2
+}
+
 require_target() {
     TETHER_TARGET="${TETHER_TARGET:-/media/franktendang/ditra-ssd}"
 
@@ -9,10 +15,37 @@ require_target() {
         exit 2
     fi
 
-    if [[ ! -f "$TETHER_TARGET/.backup-target" ]]; then
-        echo "Error: No mark found at '$TETHER_TARGET'" >&2
-        exit 2
+    if [[ ! -s "$TETHER_TARGET/.tether/name" ]]; then
+        die "'$TETHER_TARGET' is not marked, run: tether mark '$TETHER_TARGET'"
     fi
+}
+
+# valid_name <name>: succeed if the name is safe to store in targets.conf
+valid_name() {
+    [[ "$1" =~ ^[A-Za-z0-9][A-Za-z0-9_-]*$ ]]
+}
+
+# Read targets.conf into TETHER_TARGETS, a lookup table from name to path
+load_targets() {
+    TETHER_TARGETS_CONFIG="${TETHER_TARGETS_CONFIG:-$HOME/.config/tether/targets.conf}"
+    declare -gA TETHER_TARGETS=()
+
+    # No file yet means no targets yet
+    [[ -f "$TETHER_TARGETS_CONFIG" ]] || return 0
+
+    local n=0 line name path
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        n=$((n + 1))
+        [[ -z "$line" || "$line" == \#* ]] && continue
+
+        name="${line%%|*}"
+        path="${line#*|}"
+        if ! valid_name "$name" || [[ "$path" != /* || "$path" == *"|"* ]]; then
+            die "$TETHER_TARGETS_CONFIG: line $n: expected name|/absolute/path"
+        fi
+
+        TETHER_TARGETS["$name"]="$path"
+    done <"$TETHER_TARGETS_CONFIG"
 }
 
 map_error() {
@@ -143,7 +176,7 @@ transfer() {
     for pair in "${TETHER_MAP[@]}"; do
         src_dir="$HOME/${pair%%|*}"
         target_dir="$TETHER_TARGET/${pair##*|}"
-        trash_dir="$TETHER_TARGET/.trash/$stamp/${pair##*|}"
+        trash_dir="$TETHER_TARGET/.tether/trash/$stamp/${pair##*|}"
 
         echo "$verb $src_dir -> $target_dir"
 

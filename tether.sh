@@ -17,6 +17,7 @@ usage: tether <command>
 commands:
   diff     Show what has drifted between the source and the SSD backup
   sync     Apply the diff, bringing the SSD backup in sync with the source
+  mark     Mark a folder, such as an SSD, as a backup target
 
 EOF
     exit "$exit_code"
@@ -30,6 +31,7 @@ shift
 case "$cmd" in
 diff) exec "$SCRIPT_DIR/tether.d/diff.sh" "$@" ;;
 sync) exec "$SCRIPT_DIR/tether.d/sync.sh" "$@" ;;
+mark) exec "$SCRIPT_DIR/tether.d/mark.sh" "$@" ;;
 -h | --help | help) usage 0 ;;
 *)
     echo "Unknown command: $cmd" >&2
