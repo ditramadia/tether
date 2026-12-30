@@ -18,7 +18,7 @@ check() {
 }
 
 # Format
-check 2 "line 1: no | delimiter" $'A\n'
+check 2 "$TETHER_MAP_CONFIG: line 1: no | delimiter" $'A\n'
 check 2 "line 1: multiple | delimiters" $'a|A|\n'
 check 2 "line 1: empty source" $'|a\n'
 check 2 "line 1: empty target" $'A|\n'

@@ -10,7 +10,7 @@ die() {
 # --- Map
 
 map_error() {
-    die "line $1: $2"
+    die "$TETHER_MAP_CONFIG: line $1: $2"
 }
 
 load_map() {
