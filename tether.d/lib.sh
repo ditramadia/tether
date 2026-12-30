@@ -186,8 +186,8 @@ check_sources() {
     done
 
     if ((${#problems[@]} > 0)); then
-        msg=$(printf '%s\n' "${problems[@]}")
-        die "$msg"
+        printf 'Error: %s\n' "${problems[@]}" >&2
+        exit 2
     fi
 }
 
