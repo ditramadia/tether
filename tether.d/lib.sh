@@ -110,6 +110,8 @@ load_targets() {
             die "$TETHER_TARGETS_CONFIG: line $n: expected name|/absolute/path"
         fi
 
+        [[ -z "${TETHER_TARGETS[$name]:-}" ]] || die "$TETHER_TARGETS_CONFIG: line $n: duplicate name '$name'"
+
         TETHER_TARGETS["$name"]="$path"
     done <"$TETHER_TARGETS_CONFIG"
 }
