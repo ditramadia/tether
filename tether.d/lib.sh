@@ -195,7 +195,7 @@ transfer() {
     local mode="${1:-diff}"
     local stamp verb="Comparing" status=0
     local pair src_dir target_dir trash_dir out rc
-    local -a opts=(-a -i --delete --backup)
+    local -a opts=(-a -i --delete --backup) cmd
 
     stamp="$(date +%Y%m%d-%H%M%S)"
 
@@ -217,11 +217,21 @@ transfer() {
 
         echo "$verb $src_dir -> $target_dir"
 
+        cmd=(rsync "${opts[@]}" --backup-dir="$trash_dir" "$src_dir/" "$target_dir/")
         rc=0
-        out="$(rsync "${opts[@]}" --backup-dir="$trash_dir" "$src_dir/" "$target_dir/")" || rc=$?
-        echo "$out"
+        if [[ "$mode" == sync ]]; then
+            # Show each file while it is copied
+            "${cmd[@]}" || rc=$?
+        else
+            # Keep the output, to know whether there are differences
+            out="$("${cmd[@]}")" || rc=$?
+            [[ -z "$out" ]] || echo "$out"
+        fi
 
-        if ((rc == 24)); then
+        if ((rc == 20)); then
+            # Ctrl-C: stop here instead of going on to the next folder
+            die "interrupted at $src_dir"
+        elif ((rc == 24)); then
             echo "Warning: some files vanished while copying $src_dir" >&2
         elif ((rc != 0)); then
             echo "Error: rsync failed with code $rc for $src_dir" >&2

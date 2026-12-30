@@ -7,6 +7,7 @@ echo two >"$HOME/Documents/b.txt"
 
 # Diff never writes
 run 1 diff
+said "a.txt"
 no_path "$SSD/documents"
 
 # Sync copies all files from the source to target
@@ -53,3 +54,16 @@ said "Warning: some files vanished"
 fake_rsync 'exit 23'
 PATH="$T/bin:$PATH" run 2 sync
 said "Error: rsync failed with code 23"
+
+# Ctrl-C makes rsync end with code 20: stop, and leave the next folder alone
+fake_rsync 'exit 20'
+PATH="$T/bin:$PATH" run 2 sync
+said "Error: interrupted at /home/Documents"
+not_said "Syncing /home/Pictures"
+
+# sync shows each file while it copies: before it ends, this fake rsync checks
+# that its own line has already been shown
+echo 'Documents|documents' >"$TETHER_MAP_CONFIG"
+fake_rsync "echo copying; grep -q copying '$T/live' && touch '$T/shown-in-time'"
+PATH="$T/bin:$PATH" ../tether.sh sync >"$T/live"
+[[ -e "$T/shown-in-time" ]] || fail "sync showed nothing until the end"
