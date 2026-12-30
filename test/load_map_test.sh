@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
-set -uo pipefail
-cd "$(dirname "$0")"
-source ../tether.d/lib.sh
+# load_map: which map.conf lines are accepted, and the error for each bad one
+source "$(dirname "$0")/helpers.sh"
 
-T="$(mktemp -d)" || exit 1
-trap 'rm -rf "$T"' EXIT
-TETHER_MAP_CONFIG="$T/map.conf"
-failures=0
+# This file calls load_map directly instead of running tether. lib.sh turns on
+# set -e, which would stop the file at the first failed check, so turn it off.
+source ../tether.d/lib.sh
+set +e
 
 # check <expected exit> <expected text> <map contents>
 check() {
@@ -14,8 +13,7 @@ check() {
     printf '%s' "$map" >"$TETHER_MAP_CONFIG"
     out="$(load_map 2>&1 && printf '%s\n' "${TETHER_MAP[@]}")" || rc=$?
     if ((rc != want)) || [[ "$out" != *"$text"* ]]; then
-        printf 'FAIL %q: want %s "%s", got %s "%s"\n' "$map" "$want" "$text" "$rc" "$out"
-        failures=$((failures + 1))
+        fail "$(printf '%q' "$map"): want $want '$text', got $rc '$out'"
     fi
 }
 
@@ -64,6 +62,3 @@ check 0 "A|a" $'# comment\n\nA|a\n'
 check 2 "line 3: no | delimiter" $'# comment\n\nA\n'
 check 0 "A|a" $'A|a\r\n'
 check 2 "line 1: source is an absolute path" $'//A|a\n'
-
-echo "FAIL=$failures"
-((failures == 0))
