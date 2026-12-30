@@ -62,6 +62,11 @@ said() {
     grep -qF -- "$1" "$T/out" || fail "expected output: $1"
 }
 
+# not_said <text>: the last run didn't print this text
+not_said() {
+    ! grep -qF -- "$1" "$T/out" || fail "unexpected output: $1"
+}
+
 SSD="$TETHER_TARGET"
 
 run 1 diff               # src has a.txt and b.txt while target doesn't
@@ -289,6 +294,55 @@ has_file "$one/documents/new.txt" newer
 echo gone >"$T/current"
 run 2 sync
 said "current target 'gone' is not in"
+
+# --- last_sync ---
+
+# A target that was never synced says so, and diff leaves no trace on it
+fresh="$T/fresh"
+stamp="$fresh/.tether/last_sync"
+mkdir "$fresh"
+run 0 mark "$fresh"
+run 0 switch fresh
+run 1 diff
+said "Target: fresh -> /fresh"
+said "Last sync: never"
+not_said "No differences"
+no_path "$stamp"
+
+# A successful sync saves the time, and the next run shows it
+run 0 sync
+said "Target: fresh -> /fresh"
+said "Last sync: never"
+grep -qE '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}' "$stamp" || fail "last_sync is not a time"
+run 0 diff
+said "Last sync: $(<"$stamp")"
+said "No differences"
+
+# From here on, last_sync holds a fake value, so any change to it is noticed
+echo before >"$stamp"
+
+# diff never changes it, with or without differences
+run 0 diff
+has_file "$stamp" before
+echo changed >"$HOME/Documents/new.txt"
+run 1 diff
+has_file "$stamp" before
+
+# A sync that is refused doesn't change it
+printf '%s\n' 'Documents|documents' 'Missing|missing' >"$TETHER_MAP_CONFIG"
+run 2 sync
+has_file "$stamp" before
+
+# One failed folder is enough, even if the next one succeeds
+printf '%s\n' 'Documents|documents' 'Pictures|media' >"$TETHER_MAP_CONFIG"
+printf '#!/bin/sh\ncase "$*" in *Documents*) exit 23 ;; esac\n' >"$T/bin/rsync"
+PATH="$T/bin:$PATH" run 2 sync
+has_file "$stamp" before
+
+# Vanished files are only a warning, so this sync counts
+printf '#!/bin/sh\nexit 24\n' >"$T/bin/rsync"
+PATH="$T/bin:$PATH" run 0 sync
+[[ "$(<"$stamp")" != before ]] || fail "last_sync was not updated"
 
 echo "FAIL=$failures"
 exit $((failures > 0 ? 1 : 0))

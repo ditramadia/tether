@@ -10,5 +10,9 @@ usage() {
 
 [[ $# -eq 0 ]] || usage
 require_target
+show_target
 load_map
+
+# If any folder fails, transfer returns 2, and set -e then stops the script
 transfer sync
+save_last_sync
