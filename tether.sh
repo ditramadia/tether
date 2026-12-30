@@ -10,15 +10,15 @@ done
 SCRIPT_DIR="$(cd -P "$(dirname "$SOURCE")" && pwd)"
 
 usage() {
-    local exit_code="${1:-1}"
+    local exit_code="${1:-2}"
     cat >&2 <<'EOF'
 usage: tether <command>
 
 commands:
-  diff     Show what has drifted between the source and the SSD backup
-  sync     Apply the diff, bringing the SSD backup in sync with the source
-  mark     Mark a folder, such as an SSD, as a backup target
-  switch   Choose the target to use, or list all targets
+  mark <path> [name]   Mark a folder, such as an SSD, as a backup target
+  switch [name]        Choose the target to use, or list all targets
+  diff                 Show what sync would change, without changing anything
+  sync                 Bring the target up to date with your folders
 
 EOF
     exit "$exit_code"

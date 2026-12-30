@@ -73,3 +73,8 @@ has_file "$TETHER_TARGETS_CONFIG" "drive|$T/moved"$'\n'"second|$T/second"
 echo broken >"$TETHER_TARGETS_CONFIG"
 run 2 mark "$T/second"
 said "line 1: expected name|/absolute/path"
+
+# A name that appears twice is refused
+printf 'drive|/a\ndrive|/b\n' >"$TETHER_TARGETS_CONFIG"
+run 2 mark "$T/second"
+said "line 2: duplicate name 'drive'"
