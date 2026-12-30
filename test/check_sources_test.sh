@@ -8,9 +8,9 @@ mkdir "$HOME/Empty"
 echo x >"$HOME/File"
 printf '%s\n' 'Documents|documents' 'Missing|missing' 'File|file' 'Empty|empty' >"$TETHER_MAP_CONFIG"
 run 2 sync
-said "source not found: /home/Missing"
-said "source is not a folder: /home/File"
-said "source is empty: /home/Empty"
+said "Error: source not found: /home/Missing"
+said "Error: source is not a folder: /home/File"
+said "Error: source is empty: /home/Empty"
 no_path "$SSD/documents/new.txt"
 
 # A target inside a source folder is refused, also through a symlink
