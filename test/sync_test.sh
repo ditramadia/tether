@@ -32,9 +32,8 @@ mv "$HOME/Documents/a.txt" "$T/"
 run 2 sync
 has_file "$SSD/documents/a.txt" one
 
-echo new >"$HOME/Documents/new.txt"
-
 # Two good folders: each one gets its own trash folder
+echo new >"$HOME/Documents/new.txt"
 mkdir "$HOME/Pictures"
 echo pic >"$HOME/Pictures/p.txt"
 echo old >"$HOME/Pictures/old.txt"
