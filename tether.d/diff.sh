@@ -10,5 +10,9 @@ usage() {
 
 [[ $# -eq 0 ]] || usage
 require_target
+show_target
 load_map
+
+# transfer returns 1 if it found differences, and set -e then stops the script
 transfer diff
+echo "No differences"

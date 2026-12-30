@@ -219,3 +219,22 @@ transfer() {
 
     return "$status"
 }
+
+# Print which target is in use and when it was last synced
+show_target() {
+    local name last="never"
+    name="$(<"$TETHER_TARGET/.tether/name")"
+
+    if [[ -s "$TETHER_TARGET/.tether/last_sync" ]]; then
+        last="$(<"$TETHER_TARGET/.tether/last_sync")"
+    fi
+
+    echo "Target: $name -> $TETHER_TARGET"
+    echo "Last sync: $last"
+}
+
+# Save the current time as the target's last successful sync
+save_last_sync() {
+    local file="$TETHER_TARGET/.tether/last_sync"
+    date -Iseconds >"$file" || die "cannot write $file"
+}
