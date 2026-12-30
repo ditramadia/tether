@@ -13,7 +13,7 @@ failures=0
 finish() {
     local code=$?
     rm -rf "$T"
-    echo "FAIL=$failures"
+    printf '\nFAIL=%s\n' "$failures"
     if ((failures > 0 || code != 0)); then
         exit 1
     fi
