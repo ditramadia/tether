@@ -3,15 +3,14 @@ set -euo pipefail
 
 # die <message>: print an error and exit with code 2
 die() {
-    echo "Error: $*" >&2
+    printf 'Error: %s\n' "$*" >&2
     exit 2
 }
 
 # --- Map
 
 map_error() {
-    echo "Error: line $1: $2" >&2
-    exit 2
+    die "line $1: $2"
 }
 
 load_map() {
@@ -19,8 +18,7 @@ load_map() {
     TETHER_MAP=()
 
     if [[ ! -f "$TETHER_MAP_CONFIG" ]]; then
-        echo "Error: Map file not found at '$TETHER_MAP_CONFIG'" >&2
-        exit 2
+        die "Map file not found at '${TETHER_MAP_CONFIG}'"
     fi
 
     local -A seen_source=() seen_target=()
@@ -73,8 +71,7 @@ load_map() {
     done <"$TETHER_MAP_CONFIG"
 
     if ((${#TETHER_MAP[@]} == 0)); then
-        echo "$TETHER_MAP_CONFIG: map config is empty" >&2
-        exit 2
+        die "$TETHER_MAP_CONFIG: map config is empty"
     fi
 
     return 0
@@ -189,8 +186,8 @@ check_sources() {
     done
 
     if ((${#problems[@]} > 0)); then
-        printf 'Error: %s\n' "${problems[@]}" >&2
-        exit 2
+        msg=$(printf '%s\n' "${problems[@]}")
+        die "$msg"
     fi
 }
 
