@@ -98,6 +98,10 @@ tether switch my-ssd
 
 **3. Look, then copy.**
 
+> If the drive already has a folder with one of these names, check the `diff` for
+`*deleting` lines. Those files are only on the drive, and `sync` would move them
+to the trash. To keep them in the backup, copy them to your computer first.
+
 ```bash
 tether diff
 tether sync
